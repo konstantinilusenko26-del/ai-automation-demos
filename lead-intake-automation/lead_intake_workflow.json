@@ -1,0 +1,93 @@
+{
+  "name": "Lead Intake Automation (demo)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-1",
+      "name": "New Lead (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            { "value1": "={{ $json.body.email }}", "operation": "isNotEmpty" }
+          ]
+        }
+      },
+      "id": "if-1",
+      "name": "Has Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_GOOGLE_SHEET_ID",
+        "range": "Leads!A:D",
+        "options": {},
+        "dataMode": "define",
+        "fieldsUi": {
+          "values": [
+            { "column": "timestamp", "value": "={{ $now }}" },
+            { "column": "name", "value": "={{ $json.body.name }}" },
+            { "column": "email", "value": "={{ $json.body.email }}" },
+            { "column": "message", "value": "={{ $json.body.message }}" }
+          ]
+        }
+      },
+      "id": "sheets-1",
+      "name": "Save to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 2,
+      "position": [700, 220]
+    },
+    {
+      "parameters": {
+        "channel": "#leads",
+        "text": "=🎯 New lead: *{{ $json.body.name }}* ({{ $json.body.email }})\n{{ $json.body.message }}"
+      },
+      "id": "slack-1",
+      "name": "Notify Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [700, 380]
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@example.com",
+        "toEmail": "={{ $json.body.email }}",
+        "subject": "Thanks for reaching out!",
+        "text": "=Hi {{ $json.body.name }},\n\nThanks for your message — we received it and will get back to you within one business day.\n\n— The Team"
+      },
+      "id": "email-1",
+      "name": "Auto-Reply Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [940, 300]
+    }
+  ],
+  "connections": {
+    "New Lead (Webhook)": { "main": [[{ "node": "Has Email?", "type": "main", "index": 0 }]] },
+    "Has Email?": {
+      "main": [
+        [
+          { "node": "Save to Google Sheets", "type": "main", "index": 0 },
+          { "node": "Notify Slack", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Save to Google Sheets": { "main": [[{ "node": "Auto-Reply Email", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": {},
+  "meta": { "note": "Demo workflow for portfolio. Replace sheetId, Slack channel, and email creds." }
+}
